@@ -11,6 +11,6 @@ develocity {
     }
 }
 
-rootProject.name = "carol-experiments"
+rootProject.name = "carol"
 
 include("core", "simulation")
