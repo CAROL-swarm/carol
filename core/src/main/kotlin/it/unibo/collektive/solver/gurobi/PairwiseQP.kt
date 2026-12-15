@@ -10,6 +10,7 @@ import it.unibo.collektive.control.cbf.CBF
 import it.unibo.collektive.mathutils.plus
 import it.unibo.collektive.mathutils.toDoubleArray
 import it.unibo.collektive.model.Device
+import it.unibo.collektive.solver.QpSettings
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 

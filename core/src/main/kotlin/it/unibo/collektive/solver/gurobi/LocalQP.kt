@@ -11,6 +11,7 @@ import it.unibo.collektive.mathutils.minus
 import it.unibo.collektive.mathutils.toDoubleArray
 import it.unibo.collektive.model.Device
 import it.unibo.collektive.model.SpeedControl2D
+import it.unibo.collektive.solver.QpSettings
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 

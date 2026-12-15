@@ -1,7 +1,7 @@
 package it.unibo.collektive.alchemist.device
 
 import it.unibo.collektive.admm.Tolerance
-import it.unibo.collektive.solver.gurobi.QpSettings
+import it.unibo.collektive.solver.QpSettings
 
 /**
  * Centralized tuning parameters for the ADMM QP solver.

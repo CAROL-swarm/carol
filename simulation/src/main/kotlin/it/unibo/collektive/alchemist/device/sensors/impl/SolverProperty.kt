@@ -16,10 +16,10 @@ import it.unibo.collektive.control.cbf.CBF
 import it.unibo.collektive.control.clf.CLF
 import it.unibo.collektive.model.Device
 import it.unibo.collektive.model.SpeedControl2D
+import it.unibo.collektive.solver.QpSettings
 import it.unibo.collektive.solver.Solver
 import it.unibo.collektive.solver.gurobi.LocalQP
 import it.unibo.collektive.solver.gurobi.PairwiseQP
-import it.unibo.collektive.solver.gurobi.QpSettings
 import it.unibo.collektive.solver.gurobi.defaultGurobiEnv
 import it.unibo.collektive.solver.gurobi.setupLogger
 
