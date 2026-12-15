@@ -1,13 +1,15 @@
 # DSL for CLF/CBF
 
 This package contains the DSL used by `CLF` and `CBF` classes to declare mathematical constraints without
-constructing Gurobi objects directly inside individual control functions.
+depending on any solver backend: formulas reference abstract decision slots (`Variable`), and each solver
+(Gurobi, projections, ...) consumes the compiled result in its own way.
 
 The core idea is:
 
-1. the formula is built only once when the QP model is installed;
-2. the structure of the Gurobi variables remains fixed;
-3. at every iteration, only numeric coefficients and RHS values are updated using the current state.
+1. the formula is compiled only once (`ControlFunction.compile`) into a `CompiledFormula`;
+2. the structure of the decision variables remains fixed;
+3. at every iteration, only numeric coefficients and RHS values are evaluated from the current state
+   (`CompiledLinear.evaluate` returns a plain numeric `LinearRow`).
 
 This makes it possible to write readable formulas, for example:
 
@@ -21,7 +23,7 @@ override fun ControlFunctionScope.formula(): ConstraintFormula {
 }
 ```
 
-without rebuilding the Gurobi model at every step, and **without importing anything from the DSL
+without rebuilding any solver model at every step, and **without importing anything from the DSL
 packages**: the whole formula vocabulary is exposed either as members of the expression types or as
 members of `ControlFunctionScope`.
 
@@ -33,12 +35,13 @@ members of `ControlFunctionScope`.
   (`2.0 * ...`, `eta / timeStep`), and the infix constraint builders `lessThanOrEqualTo` /
   `greaterThanOrEqualTo`.
 - `ConstraintFormula.kt`: defines the linear/quadratic formula types produced by the constraint
-  builders.
-- `FormulaInstaller.kt`: compiles a formula into a reusable Gurobi constraint and produces an
-  `InstalledControlConstraint`. It also owns the slack rules (see below).
+  builders, and the solver-independent `Sense` of an inequality.
+- `CompiledFormula.kt`: compiles a formula once (`compileFormula`) into a `CompiledLinear` or
+  `CompiledQuadratic`, and evaluates it into numeric rows. It also owns the slack rules (see below).
+  The Gurobi backend maps these onto `GRBVar`s in `solver/gurobi/GRBFormulaInstaller.kt`.
 - `FormulaRuntime.kt`: contains the values available while formulas are updated: local device,
   optional neighbor, QP settings, and `deltaTime`.
-- `expressions/`: contains the small symbolic types used by the DSL (`RuntimeScalar`,
+- `expressions/`: contains the small symbolic types used by the DSL (`Variable`, `RuntimeScalar`,
   `VectorExpression`, `DecisionExpression`, `AffineExpression`, `QuadraticExpression`). Their
   arithmetic operators (`+`, `-`, `*`, `/`, unary `-`) are member functions.
 
@@ -50,22 +53,22 @@ A `CLF` or `CBF` implements:
 protected abstract fun ControlFunctionScope.formula(): ConstraintFormula
 ```
 
-The formula is evaluated when the model is installed, but dynamic values are not read immediately.
+The formula is evaluated when it is compiled, but dynamic values are not read immediately.
 Expressions such as `self.position`, `self.maxSpeed`, `timeStep`, or `vector { ... }` build objects
-that are evaluated later, inside `InstalledControlConstraint.update`.
+that are evaluated later, whenever a solver asks for the current numeric row.
 
 For linear constraints:
 
 - the left-hand side is an `AffineExpression`;
-- the Gurobi variables present on the left-hand side are discovered during installation, and the
+- the decision variables present on the left-hand side are discovered at compilation, and the
   grouping of runtime coefficients by variable is precomputed once;
-- at runtime, the RHS is updated and `model.chgCoeff(...)` is called on each variable with the sum
-  of its re-evaluated coefficients.
+- at runtime, `CompiledLinear.evaluate` returns the coefficients of `self.u`, `other.u` and the slack,
+  and the RHS (the Gurobi backend pushes them with `model.chgCoeff(...)`).
 
 For quadratic constraints:
 
 - the left-hand side is a `QuadraticExpression`;
-- the quadratic structure is fixed during installation;
+- the quadratic structure is fixed at compilation;
 - at runtime, only the RHS is updated.
 
 This distinction is important: the DSL currently supports dynamic coefficients in linear
@@ -77,7 +80,7 @@ Inside `formula()`, the following values are available:
 
 - `self`: local endpoint.
 - `other`: neighbor endpoint; use it only in pairwise constraints.
-- `self.u` / `other.u`: Gurobi decision vectors.
+- `self.u` / `other.u`: decision vectors (solver-independent slots).
 - `self.position` / `other.position`: runtime positions.
 - `self.safeMargin` / `other.safeMargin`: runtime margins.
 - `self.maxSpeed` / `other.maxSpeed`: runtime maximum speeds.
@@ -93,8 +96,8 @@ Inside `formula()`, the following values are available:
   multipliers.
 - `lessThanOrEqualTo` / `greaterThanOrEqualTo`: infix constraint builders.
 
-`other` is lazy: a local formula can ignore it; a pairwise formula fails early if it is installed
-without a decision vector or without a neighbor device.
+`other` is lazy: a local formula can ignore it; a pairwise formula fails early if it is compiled
+without a neighbor decision vector, or evaluated without a neighbor device.
 
 ## Defining a new CBF
 
@@ -103,7 +106,7 @@ For a new CBF:
 1. extend `CBF`;
 2. choose `name`, `eta`, and `slackWeight`;
 3. implement `ControlFunctionScope.formula()`;
-4. use only dynamic values expressed through the DSL, not values read directly during installation.
+4. use only dynamic values expressed through the DSL, not values read directly during compilation.
 
 Example of a local linear constraint:
 
@@ -127,7 +130,7 @@ If the CBF depends on external data that may change, store it through providers 
 `scalar { ... }` or `vector { ... }`, as `ObstacleAvoidanceCBF` does.
 
 If the CBF is pairwise, use `other.position`, `other.u`, `other.safeMargin`, and similar values. In
-that case, the solver must install it in the pairwise model.
+that case, the solver must compile it with `pairwise = true`.
 
 ## Defining a new CLF
 
@@ -163,7 +166,7 @@ class MyCLF(
 }
 ```
 
-When a CLF or CBF contains dynamic providers, implement `syncFrom` if the instance installed in the
+When a CLF or CBF contains dynamic providers, implement `syncFrom` if the instance compiled by the
 solver needs to be updated with providers coming from a new application-level instance.
 
 ## Slack
@@ -174,10 +177,10 @@ Slack is derived directly from `slackWeight` — there is no separate policy typ
   and the constraint is hard;
 - `slackWeight != null`: a slack variable is created and penalized in the objective with the given
   weight; the weight must be finite and positive;
-- CLFs additionally *require* a non-null `slackWeight` (enforced at installation);
-- quadratic constraints reject slack: `GRBQConstr` cannot host a slack term on the LHS.
+- CLFs additionally *require* a non-null `slackWeight` (enforced at compilation);
+- quadratic constraints reject slack (Gurobi's `GRBQConstr` cannot host a slack term on the LHS).
 
-`FormulaInstaller` validates all of this and fails early at installation time.
+`compileFormula` validates all of this and fails early at compilation time.
 
 ## Available expressions
 
@@ -200,35 +203,35 @@ Before extending the DSL, identify which expression type should be produced:
 
 - dynamic scalar value: add members on `RuntimeScalar` or helpers on `ControlFunctionScope`;
 - dynamic vector value: add members on `VectorExpression`;
-- linear coefficient of Gurobi variables: use or extend `AffineExpression`;
+- linear coefficient of decision variables: use or extend `AffineExpression`;
 - fixed quadratic structure: use or extend `QuadraticExpression`.
 
 Prefer adding vocabulary as members of `ControlFunctionScope` (or of the expression types): this
 keeps formulas import-free and makes the whole vocabulary discoverable from the scope.
 
-Rule of thumb: a DSL function must not read dynamic values during installation. Instead, it should
-store a function that reads from `FormulaRuntime` during the update. `FormulaRuntime` contains the
+Rule of thumb: a DSL function must not read dynamic values during compilation. Instead, it should
+store a function that reads from `FormulaRuntime` during evaluation. `FormulaRuntime` contains the
 current formula snapshot: local device, optional neighbor, QP settings, and control step.
 
 To extend linear constraints:
 
 - create or combine `AffineExpression` values;
-- make sure the set of Gurobi variables is known during installation;
+- make sure the set of decision variables is known at compilation;
 - let coefficients be `RuntimeScalar` values.
 
 To extend quadratic constraints:
 
 - keep the quadratic structure fixed;
-- update only the RHS, unless `FormulaInstaller` is explicitly changed as well.
+- update only the RHS, unless `CompiledFormula` (and every solver backend) is explicitly changed as well.
 
 To support a new class of constraints, for example quadratic constraints with dynamic coefficients,
-adding operators is not enough: the installation/update protocol in `FormulaInstaller` must also be
+adding operators is not enough: `CompiledFormula` and every solver backend consuming it must also be
 extended.
 
 ## Checklist for a new formula
 
 - Does the formula use `self` and `other` only in the correct context?
 - Are time-varying values lifted with `scalar { ... }` or `vector { ... }`?
-- Is the left-hand side affine or quadratic according to what Gurobi needs to install?
+- Is the left-hand side affine or quadratic, and can every solver backend you use handle it?
 - Is `slackWeight` consistent with the constraint kind (required for CLFs, forbidden on quadratic)?
-- If there are dynamic providers, does `syncFrom` update the installed instance?
+- If there are dynamic providers, does `syncFrom` update the compiled instance?
