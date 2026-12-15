@@ -16,7 +16,7 @@ import it.unibo.collektive.model.Device
 /**
  * Formula-side view of one robot endpoint.
  *
- * The endpoint combines a Gurobi decision vector, exposed as [u], with state-dependent quantities
+ * The endpoint combines a decision vector, exposed as [u], with state-dependent quantities
  * exposed as runtime expressions.  Reading [position], [safeMargin], or [maxSpeed] does not capture
  * the value available during installation; instead, it creates an expression evaluated during each
  * constraint update.
@@ -155,13 +155,13 @@ class ControlFunctionScope internal constructor(
 
     /** Builds a linear formula `this <= rightHandSide`. */
     infix fun AffineExpression.lessThanOrEqualTo(rightHandSide: RuntimeScalar): ConstraintFormula =
-        LinearConstraintFormula(this, GRB.LESS_EQUAL, rightHandSide)
+        LinearConstraintFormula(this, Sense.LESS_EQUAL, rightHandSide)
 
     /** Builds a linear formula `this >= rightHandSide`. */
     infix fun AffineExpression.greaterThanOrEqualTo(rightHandSide: RuntimeScalar): ConstraintFormula =
-        LinearConstraintFormula(this, GRB.GREATER_EQUAL, rightHandSide)
+        LinearConstraintFormula(this, Sense.GREATER_EQUAL, rightHandSide)
 
     /** Builds a quadratic formula `this <= rightHandSide`. */
     infix fun QuadraticExpression.lessThanOrEqualTo(rightHandSide: RuntimeScalar): ConstraintFormula =
-        QuadraticConstraintFormula(this, GRB.LESS_EQUAL, rightHandSide)
+        QuadraticConstraintFormula(this, Sense.LESS_EQUAL, rightHandSide)
 }
