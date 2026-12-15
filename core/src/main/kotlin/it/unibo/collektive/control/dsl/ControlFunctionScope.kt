@@ -1,18 +1,17 @@
 package it.unibo.collektive.control.dsl
 
-import com.gurobi.gurobi.GRB
 import it.unibo.collektive.control.dsl.expressions.AffineExpression
 import it.unibo.collektive.control.dsl.expressions.DecisionExpression
 import it.unibo.collektive.control.dsl.expressions.LinearTerm
 import it.unibo.collektive.control.dsl.expressions.QuadraticExpression
 import it.unibo.collektive.control.dsl.expressions.QuadraticTerm
 import it.unibo.collektive.control.dsl.expressions.RuntimeScalar
+import it.unibo.collektive.control.dsl.expressions.Variable
 import it.unibo.collektive.control.dsl.expressions.VectorExpression
-import it.unibo.collektive.control.dsl.expressions.asDecisionExpr
 import it.unibo.collektive.control.dsl.expressions.asRuntimeScalar
+import it.unibo.collektive.control.dsl.expressions.decisionVector
 import it.unibo.collektive.mathutils.toDoubleArray
 import it.unibo.collektive.model.Device
-import it.unibo.collektive.solver.gurobi.GRBVector
 
 /**
  * Formula-side view of one robot endpoint.
@@ -27,8 +26,7 @@ import it.unibo.collektive.solver.gurobi.GRBVector
  * @property safeMargin current safety radius contribution.
  * @property maxSpeed current speed bound.
  */
-class AgentExpression internal constructor(decision: GRBVector, private val device: (FormulaRuntime) -> Device) {
-    val u: DecisionExpression = decision.asDecisionExpr()
+class AgentExpression internal constructor(val u: DecisionExpression, private val device: (FormulaRuntime) -> Device) {
 
     val position: VectorExpression = vector { it.position.toDoubleArray() }
 
@@ -55,19 +53,19 @@ class AgentExpression internal constructor(decision: GRBVector, private val devi
  * [lessThanOrEqualTo] / [greaterThanOrEqualTo] are all members, so formulas need no DSL imports.
  *
  * [other] is lazy on purpose: local formulas can ignore it, while pairwise formulas fail early if
- * they are accidentally installed without a neighbor decision vector.
+ * they are accidentally compiled without a neighbor decision vector.
  */
 @Suppress("TooManyFunctions") // The scope deliberately owns the whole formula vocabulary, see the KDoc above.
 class ControlFunctionScope internal constructor(
-    selfDecision: GRBVector,
-    otherDecision: GRBVector?,
+    dimensions: Int,
+    pairwise: Boolean,
     val slack: AffineExpression,
 ) {
-    val self: AgentExpression = AgentExpression(selfDecision) { it.self }
+    val self: AgentExpression = AgentExpression(decisionVector(dimensions) { Variable.Self(it) }) { it.self }
 
     val other: AgentExpression by lazy {
-        val decision = checkNotNull(otherDecision) { "Formula requires the neighbor decision vector" }
-        AgentExpression(decision) {
+        check(pairwise) { "Formula requires the neighbor decision vector" }
+        AgentExpression(decisionVector(dimensions) { Variable.Other(it) }) {
             checkNotNull(it.other) { "Formula requires the neighbor device at update time" }
         }
     }
@@ -114,7 +112,7 @@ class ControlFunctionScope internal constructor(
      * Builds an affine dot product between runtime coefficients and a decision expression.
      *
      * [decision] may be a raw decision vector (`self.u`) or any static combination of decision
-     * vectors (`self.u - other.u`).  The resulting expression is affine in Gurobi variables, while
+     * vectors (`self.u - other.u`).  The resulting expression is affine in the decision variables, while
      * [coefficients] can still depend on the current runtime state.
      */
     fun dot(coefficients: VectorExpression, decision: DecisionExpression): AffineExpression = AffineExpression(
