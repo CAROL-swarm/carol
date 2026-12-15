@@ -123,7 +123,7 @@ class PairwiseQP private constructor(
             val zi = model.addVecVar(device.position.dimension, -device.maxSpeed, device.maxSpeed, "z_ij^i")
             val zj = model.addVecVar(other.position.dimension, -other.maxSpeed, other.maxSpeed, "z_ij^j")
             val constraints = mutableListOf<InstalledControlConstraint>()
-            pairwiseCBFs.forEach { cbf -> constraints += cbf.install(model, zi, zj) }
+            pairwiseCBFs.forEach { cbf -> constraints += model.install(cbf, zi, zj) }
             model.update()
             return PairwiseQP(
                 model = model,
