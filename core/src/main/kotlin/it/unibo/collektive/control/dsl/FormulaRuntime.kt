@@ -1,7 +1,7 @@
 package it.unibo.collektive.control.dsl
 
 import it.unibo.collektive.model.Device
-import it.unibo.collektive.solver.gurobi.QpSettings
+import it.unibo.collektive.solver.QpSettings
 
 /**
  * Runtime values used to evaluate a formula after its Gurobi structure has already been installed.

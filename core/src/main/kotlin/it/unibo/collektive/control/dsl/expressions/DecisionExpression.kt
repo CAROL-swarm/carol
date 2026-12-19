@@ -1,13 +1,10 @@
 package it.unibo.collektive.control.dsl.expressions
 
-import com.gurobi.gurobi.GRBVar
-import it.unibo.collektive.solver.gurobi.GRBVector
-
-/** One static (installation-time constant) coefficient attached to a Gurobi decision variable. */
-internal data class StaticTerm(val variable: GRBVar, val coefficient: Double)
+/** One static (compile-time constant) coefficient attached to a decision [Variable]. */
+internal data class StaticTerm(val variable: Variable, val coefficient: Double)
 
 /**
- * Linear combination of Gurobi decision variables with static (installation-time) coefficients.
+ * Linear combination of decision variables with static (compile-time) coefficients.
  *
  * `self.u` is a plain [DecisionExpression] where each dimension carries a single term with coefficient
  * `1.0`. Combining decision vectors — e.g. `self.u - other.u` — produces a [DecisionExpression] whose
@@ -42,8 +39,7 @@ class DecisionExpression internal constructor(internal val components: List<List
 }
 
 /**
- * Wraps a raw Gurobi decision vector as a [DecisionExpression] with one unit-coefficient term per dimension.
+ * Builds a [dimensions]-dimensional decision vector whose component `k` is the unit term of [slot]`(k)`.
  */
-internal fun GRBVector.asDecisionExpr(): DecisionExpression = DecisionExpression(
-    List(dimensions) { index -> listOf(StaticTerm(this[index], 1.0)) },
-)
+internal fun decisionVector(dimensions: Int, slot: (Int) -> Variable): DecisionExpression =
+    DecisionExpression(List(dimensions) { index -> listOf(StaticTerm(slot(index), 1.0)) })
