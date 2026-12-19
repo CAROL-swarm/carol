@@ -8,8 +8,8 @@ import it.unibo.alchemist.model.Position
 import it.unibo.alchemist.model.molecules.SimpleMolecule
 import it.unibo.alchemist.model.positions.Euclidean2DPosition
 import it.unibo.collektive.alchemist.device.sensors.impl.SolverProperty
+import it.unibo.collektive.solver.QpSettings
 import it.unibo.collektive.solver.Solver
-import it.unibo.collektive.solver.gurobi.QpSettings
 
 /**
 * Stores one [SolverProperty] instance per simulation environment so QP models can be reused across steps.

@@ -19,6 +19,12 @@ dependencies {
     api(libs.collektive.stdlib)
     api(libs.gurobi)
     implementation(libs.slf4j)
+    testImplementation(libs.kotest.runner.junit5)
+    testImplementation(libs.kotest.assertions.core)
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 
 multiJvm {
