@@ -7,7 +7,6 @@ import it.unibo.collektive.control.cbf.CBF
 import it.unibo.collektive.control.clf.CLF
 import it.unibo.collektive.model.Device
 import it.unibo.collektive.model.SpeedControl2D
-import it.unibo.collektive.solver.gurobi.QpSettings
 
 /**
  * Contract for optimization backends used to solve local and pairwise ADMM subproblems.

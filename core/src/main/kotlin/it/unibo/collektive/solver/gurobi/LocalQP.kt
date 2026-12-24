@@ -11,6 +11,7 @@ import it.unibo.collektive.mathutils.minus
 import it.unibo.collektive.mathutils.toDoubleArray
 import it.unibo.collektive.model.Device
 import it.unibo.collektive.model.SpeedControl2D
+import it.unibo.collektive.solver.QpSettings
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
@@ -120,8 +121,8 @@ class LocalQP private constructor(
             val u = model.addVecVar(device.position.dimension, -device.maxSpeed, device.maxSpeed, "u")
             val slack = model.addVar(0.0, GRB.INFINITY, 0.0, GRB.CONTINUOUS, "slack_localQP")
             val installed = mutableListOf<InstalledControlConstraint>()
-            localCLFs.forEach { clf -> installed += clf.install(model, u, null) }
-            localCBFs.forEach { cbf -> installed += cbf.install(model, u, null) }
+            localCLFs.forEach { clf -> installed += model.install(clf, u, null) }
+            localCBFs.forEach { cbf -> installed += model.install(cbf, u, null) }
             model.update()
             return LocalQP(
                 model = model,
