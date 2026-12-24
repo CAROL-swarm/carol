@@ -1,19 +1,16 @@
 package it.unibo.collektive.control.dsl.expressions
 
-import com.gurobi.gurobi.GRBVar
-import it.unibo.collektive.control.dsl.FormulaRuntime
-
 /**
- * One affine term attached to a concrete Gurobi variable.
+ * One affine term attached to a decision [Variable].
  */
-internal data class LinearTerm(val variable: GRBVar, val coefficient: RuntimeScalar)
+internal data class LinearTerm(val variable: Variable, val coefficient: RuntimeScalar)
 
 /**
- * Affine expression in Gurobi decision variables with runtime coefficients.
+ * Affine expression in the decision variables with runtime coefficients.
  *
- * The expression stores linear terms and a runtime constant separately.  During installation the
- * variable structure is added once with placeholder coefficients; during updates the coefficients
- * and the shifted RHS are refreshed from [FormulaRuntime].
+ * The expression stores linear terms and a runtime constant separately.  The variable structure is
+ * fixed when the formula is compiled; coefficients and the constant are re-evaluated from the current
+ * `FormulaRuntime` whenever a solver asks for the numeric row.
  */
 class AffineExpression internal constructor(
     internal val terms: List<LinearTerm> = emptyList(),
@@ -33,7 +30,7 @@ class AffineExpression internal constructor(
     internal companion object {
         fun empty(): AffineExpression = AffineExpression()
 
-        fun variable(variable: GRBVar, coefficient: RuntimeScalar = scalar(1.0)): AffineExpression =
+        fun variable(variable: Variable, coefficient: RuntimeScalar = scalar(1.0)): AffineExpression =
             AffineExpression(listOf(LinearTerm(variable, coefficient)))
     }
 }

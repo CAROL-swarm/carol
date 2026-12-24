@@ -1,25 +1,22 @@
 package it.unibo.collektive.control.clf
 
-import com.gurobi.gurobi.GRBModel
 import it.unibo.collektive.control.ControlFunction
+import it.unibo.collektive.control.dsl.CompiledFormula
 import it.unibo.collektive.control.dsl.ConstraintFormula
 import it.unibo.collektive.control.dsl.ControlFunctionScope
-import it.unibo.collektive.control.dsl.installFormulaConstraint
-import it.unibo.collektive.solver.gurobi.GRBVector
-import it.unibo.collektive.solver.gurobi.InstalledControlConstraint
+import it.unibo.collektive.control.dsl.compileFormula
 
 /**
  * Base class for Control Lyapunov Functions.
  *
- * Subclasses define a symbolic [formula].  The base class installs that formula into Gurobi once and
- * returns an [InstalledControlConstraint] that refreshes only numerical coefficients and RHS values at runtime.
+ * Subclasses define a symbolic [formula].  The base class compiles that formula once into a
+ * solver-independent [CompiledFormula], whose numerical coefficients and RHS are evaluated at runtime.
  *
  * CLFs always require a slack variable (a finite positive [slackWeight]) because goal-reaching
  * constraints may otherwise become infeasible under hard safety constraints.
  *
  * Note that CLF instances may carry dynamic goal information (e.g. a target position that moves).
- * Override [ControlFunction.syncFrom] to keep those runtime providers in sync without rebuilding the
- * model structure.
+ * Override [ControlFunction.syncFrom] to keep those runtime providers in sync without recompiling.
  */
 abstract class CLF : ControlFunction {
 
@@ -29,27 +26,23 @@ abstract class CLF : ControlFunction {
     abstract val convergenceRate: Double
 
     /**
-     * Name of the Gurobi constraint generated for this CLF.
+     * Name of the constraint generated for this CLF.
      */
     protected open val constraintName: String get() = "${name}_CLF"
 
     /**
      * Mathematical formula enforced by this CLF.
      *
-     * The formula is built once during model installation.  Any state-dependent value must be
+     * The formula is built once, at compilation.  Any state-dependent value must be
      * represented through [ControlFunctionScope] runtime expressions rather than read eagerly.
      */
     protected abstract fun ControlFunctionScope.formula(): ConstraintFormula
 
-    final override fun install(
-        model: GRBModel,
-        selfDecision: GRBVector,
-        otherDecision: GRBVector?,
-    ): InstalledControlConstraint = model.installFormulaConstraint(
+    final override fun compile(dimensions: Int, pairwise: Boolean): CompiledFormula = compileFormula(
         name = constraintName,
         slackName = name,
-        selfDecision = selfDecision,
-        otherDecision = null,
+        dimensions = dimensions,
+        pairwise = false, // CLFs are always local
         requiresSlack = true,
         slackWeight = slackWeight,
     ) {
