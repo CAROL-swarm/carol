@@ -1,4 +1,4 @@
-package it.unibo.collektive.solver.gurobi
+package it.unibo.collektive.solver
 
 import it.unibo.collektive.admm.Tolerance
 

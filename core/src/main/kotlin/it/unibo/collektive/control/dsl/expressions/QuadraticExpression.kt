@@ -1,14 +1,12 @@
 package it.unibo.collektive.control.dsl.expressions
 
-import com.gurobi.gurobi.GRBVar
-
-/** One quadratic term attached to two concrete Gurobi variables. */
-internal data class QuadraticTerm(val coefficient: Double, val first: GRBVar, val second: GRBVar)
+/** One quadratic term attached to two decision variables. */
+internal data class QuadraticTerm(val coefficient: Double, val first: Variable, val second: Variable)
 
 /**
- * Quadratic expression with a fixed Gurobi variable structure.
+ * Quadratic expression with a fixed variable structure.
  *
  * This type intentionally stores only static quadratic coefficients: runtime changes are currently
- * supported on the constraint RHS only, matching the reusable-model protocol used by the solver.
+ * supported on the constraint RHS only.
  */
 class QuadraticExpression internal constructor(internal val terms: List<QuadraticTerm>)

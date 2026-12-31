@@ -1,23 +1,18 @@
 package it.unibo.collektive.control
 
-import com.gurobi.gurobi.GRBModel
-import it.unibo.collektive.solver.gurobi.GRBVector
-import it.unibo.collektive.solver.gurobi.InstalledControlConstraint
+import it.unibo.collektive.control.dsl.CompiledFormula
 
 /**
- * A control function (CLF or CBF) that integrates into an ADMM QP via a two-phase protocol:
+ * A control function (CLF or CBF) expressed as a solver-independent constraint.
  *
- * [install] adds all decision variables and constraints to a fresh [GRBModel] and returns an
- * [InstalledControlConstraint] that owns the resulting GRB handles.  After this call the model
- * **topology** is fixed: no further `addVar` / `addConstr` calls will be made for this function.
- *
- * [InstalledControlConstraint.update] rewrites only the *numerical* parameters — RHS values and linear
- * coefficients — via [GRBModel.chgCoeff] and attribute setters.  A single [GRBModel.update] call
- * is issued by the owning template after all constraints have been refreshed.
+ * [compile] builds the formula once into a [CompiledFormula]: its variable structure is fixed, while
+ * numeric coefficients and right-hand side are re-evaluated from the current state whenever a solver
+ * asks for them.  Solver backends (Gurobi, projections, ...) consume the compiled formula, so control
+ * functions never depend on a specific solver.
  */
 interface ControlFunction {
 
-    /** Unique identifier used for Gurobi constraint naming. */
+    /** Unique identifier, used to name the generated constraint and to match functions across rounds. */
     val name: String
 
     /**
@@ -27,22 +22,20 @@ interface ControlFunction {
     val slackWeight: Double?
 
     /**
-     * Installs this control function into [model] by creating all of its variables and constraints once.
+     * Compiles this control function into a solver-independent formula.
      *
-     * @param model target Gurobi model.
-     * @param selfDecision decision vector for the local endpoint.
-     * It corresponds to the local control variable `u` in single-device QPs and to `z_i` in pairwise QPs.
-     * @param otherDecision decision vector for the neighbor endpoint, when the function is pairwise.
-     * It is `null` for single-device QPs and corresponds to `z_j` in pairwise QPs.
-     * @return a handle that can refresh the installed numerical coefficients at runtime.
+     * @param dimensions size of each endpoint decision vector.
+     * @param pairwise whether the neighbor decision vector is available: `false` in single-device QPs
+     * (the decision is the local control `u`), `true` in pairwise QPs (decisions `z_i` and `z_j`).
+     * @return the compiled formula, whose numeric rows can be evaluated at runtime.
      */
-    fun install(model: GRBModel, selfDecision: GRBVector, otherDecision: GRBVector?): InstalledControlConstraint
+    fun compile(dimensions: Int, pairwise: Boolean): CompiledFormula
 
     /**
-     * Refreshes runtime data from another instance with the same installed model topology.
+     * Refreshes runtime data from another instance with the same compiled structure.
      *
      * Default implementation is a no-op; dynamic control functions can override it to swap
-     * providers or other mutable parameters without rebuilding the model.
+     * providers or other mutable parameters without recompiling.
      */
     fun syncFrom(other: ControlFunction) = Unit
 }
