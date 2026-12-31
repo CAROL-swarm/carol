@@ -5,53 +5,63 @@ import it.unibo.collektive.control.dsl.expressions.QuadraticExpression
 import it.unibo.collektive.control.dsl.expressions.RuntimeScalar
 
 /**
- * Common contract for a formula that can be installed as one Gurobi constraint.
+ * Direction of an inequality, independent of any solver backend.
+ */
+enum class Sense {
+    /** `lhs <= rhs`. */
+    LESS_EQUAL,
+
+    /** `lhs >= rhs`. */
+    GREATER_EQUAL,
+}
+
+/**
+ * Common contract for a formula declared by a control function.
  *
  * The left-hand side is represented by concrete subtypes because linear and quadratic constraints
- * are installed through different Gurobi APIs.  The right-hand side is always a runtime scalar so it
- * can be recomputed without rebuilding the model.
+ * are handled differently by solvers.  The right-hand side is always a runtime scalar so it can be
+ * recomputed from the current state.
  *
  * Formulas are built with the infix constraint builders exposed by [ControlFunctionScope]
  * (`lessThanOrEqualTo` / `greaterThanOrEqualTo`).
  */
 sealed interface ConstraintFormula {
-    /** Gurobi direction of the inequality represented by this formula. */
-    val gurobiSense: Char
+    /** Direction of the inequality represented by this formula. */
+    val sense: Sense
 
-    /** Scalar expression evaluated as the right-hand side of the installed constraint. */
+    /** Scalar expression evaluated as the right-hand side of the constraint. */
     val rightHandSide: RuntimeScalar
 }
 
 /**
- * Formula whose left-hand side is affine in the Gurobi decision variables.
+ * Formula whose left-hand side is affine in the decision variables.
  *
- * Dynamic coefficients and constants are allowed: they are evaluated from [FormulaRuntime] and
- * pushed into the installed `GRBConstr` via `chgCoeff` and `RHS` updates.
+ * Dynamic coefficients and constants are allowed: they are evaluated from [FormulaRuntime].
  */
 class LinearConstraintFormula internal constructor(
-    /** Affine expression installed as the left-hand side of a linear Gurobi constraint. */
+    /** Affine left-hand side. */
     val leftHandSide: AffineExpression,
 
-    /** Gurobi direction of the linear inequality. */
-    override val gurobiSense: Char,
+    /** Direction of the linear inequality. */
+    override val sense: Sense,
 
-    /** Runtime scalar installed as the right-hand side of the linear inequality. */
+    /** Runtime right-hand side. */
     override val rightHandSide: RuntimeScalar,
 ) : ConstraintFormula
 
 /**
- * Formula whose left-hand side is quadratic in the Gurobi decision variables.
+ * Formula whose left-hand side is quadratic in the decision variables.
  *
- * The quadratic structure is fixed at installation time.  The current implementation supports a
+ * The quadratic structure is fixed at compilation time.  The current implementation supports a
  * runtime right-hand side, which is enough for constraints such as maximum speed norms.
  */
 class QuadraticConstraintFormula internal constructor(
-    /** Quadratic expression installed as the left-hand side of a quadratic Gurobi constraint. */
+    /** Quadratic left-hand side. */
     val leftHandSide: QuadraticExpression,
 
-    /** Gurobi direction of the quadratic inequality. */
-    override val gurobiSense: Char,
+    /** Direction of the quadratic inequality. */
+    override val sense: Sense,
 
-    /** Runtime scalar installed as the right-hand side of the quadratic inequality. */
+    /** Runtime right-hand side. */
     override val rightHandSide: RuntimeScalar,
 ) : ConstraintFormula

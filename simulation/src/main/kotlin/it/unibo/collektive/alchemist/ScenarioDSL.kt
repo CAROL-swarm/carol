@@ -20,7 +20,7 @@ import it.unibo.collektive.alchemist.device.SimulationQpSettings
 import it.unibo.collektive.alchemist.device.sensors.impl.LocationSensorProperty
 import it.unibo.collektive.alchemist.device.sensors.impl.SolverProperty
 import it.unibo.collektive.alchemist.device.sensors.impl.TimeSensorProperty
-import it.unibo.collektive.solver.gurobi.QpSettings
+import it.unibo.collektive.solver.QpSettings
 import org.apache.commons.math3.random.RandomGenerator
 
 /*

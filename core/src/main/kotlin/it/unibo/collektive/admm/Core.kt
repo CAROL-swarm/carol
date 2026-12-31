@@ -13,8 +13,8 @@ import it.unibo.collektive.mathutils.norm
 import it.unibo.collektive.mathutils.plus
 import it.unibo.collektive.model.Device
 import it.unibo.collektive.model.SpeedControl2D
+import it.unibo.collektive.solver.QpSettings
 import it.unibo.collektive.solver.Solver
-import it.unibo.collektive.solver.gurobi.QpSettings
 import it.unibo.collektive.stdlib.spreading.gossipMax
 import it.unibo.collektive.stdlib.time.sharedTimeLeftTo
 import kotlin.math.max
@@ -75,7 +75,7 @@ internal inline fun <reified ID : Comparable<ID>> Aggregate<ID>.admm(
     )
     val deviceUpdated = device.copy(control = control)
     val updatedDuals: Map<ID, DualParams> = exchanging(EdgeInfo(deviceUpdated)) { field ->
-        field.map { (neighborID: ID?, neighborData: EdgeInfo) ->
+        field.map { [neighborID: ID?, neighborData: EdgeInfo] ->
             val neighborInfo = neighborData.device
             val previousLocalUpdate: LocalDualUpdate =
                 previousDuals[neighborID]?.localDualUpdate ?: LocalDualUpdate()
@@ -92,25 +92,25 @@ internal inline fun <reified ID : Comparable<ID>> Aggregate<ID>.admm(
                         previousLocalUpdate,
                         controlPeriod,
                     )
-                    val updatedEdgeState = DualParams(
+                    (val suggestedControl, val localDualUpdate) = DualParams(
                         SuggestedControl(zi, zj),
                         LocalDualUpdate(
                             previousLocalUpdate.yi + deviceUpdated.control - zi,
                             previousLocalUpdate.yj + neighborInfo.control - zj,
                         ),
                     )
-                    EdgeInfo(deviceUpdated, updatedEdgeState.suggestedControl, updatedEdgeState.localDualUpdate)
+                    EdgeInfo(deviceUpdated, suggestedControl, localDualUpdate)
                 }
                 else -> {
-                    val ownerEdgeState = DualParams(
+                    (val suggestedControl, val localDualUpdate) = DualParams(
                         neighborData.suggestedControl,
                         neighborData.localDualUpdate,
                     ).swap()
-                    EdgeInfo(deviceUpdated, ownerEdgeState.suggestedControl, ownerEdgeState.localDualUpdate)
+                    EdgeInfo(deviceUpdated, suggestedControl, localDualUpdate)
                 }
             }
         }.yielding {
-            neighbors.toMap().mapValues { (_, edgeData) ->
+            neighbors.toMap().mapValues { [_, edgeData] ->
                 DualParams(edgeData.suggestedControl, edgeData.localDualUpdate)
             }
         }

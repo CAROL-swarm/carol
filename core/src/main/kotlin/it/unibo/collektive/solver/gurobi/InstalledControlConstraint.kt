@@ -2,14 +2,14 @@ package it.unibo.collektive.solver.gurobi
 
 import com.gurobi.gurobi.GRBModel
 import com.gurobi.gurobi.GRBVar
-import it.unibo.collektive.control.ControlFunction
 import it.unibo.collektive.model.Device
+import it.unibo.collektive.solver.QpSettings
 
 /**
  * A handle to a control-function constraint that has been structurally installed into a [GRBModel]
  * **exactly once**.
  *
- * After [ControlFunction.install] returns this handle, the model topology is frozen.
+ * After [install] returns this handle, the model topology is frozen.
  * Every ADMM iteration must only call [update] to refresh numerical parameters (RHS, linear coefficients,
  * variable bounds) and then call [GRBModel.update] once before [GRBModel.optimize].
  *
